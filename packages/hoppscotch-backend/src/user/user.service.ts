@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import * as O from 'fp-ts/Option';
 import * as E from 'fp-ts/Either';
@@ -9,6 +9,7 @@ import * as A from 'fp-ts/Array';
 import { pipe, constVoid } from 'fp-ts/function';
 import { AuthUser } from 'src/types/AuthUser';
 import {
+  AUTH_USER_NOT_INVITED,
   USERS_NOT_FOUND,
   USER_NOT_FOUND,
   USER_SHORT_DISPLAY_NAME,
@@ -139,7 +140,29 @@ export class UserService {
    * @param email User's Email
    * @returns Created User
    */
+  /**
+   * Invite-only sign-up: a new account may be created only if the email was
+   * invited by an admin (InvitedUsers table), or if there are no users yet
+   * (the very first account becomes the admin).
+   *
+   * @param email Email of the user trying to sign up
+   */
+  async canSignUp(email: string) {
+    if (!email) return false;
+
+    const usersCount = await this.prisma.user.count();
+    if (usersCount === 0) return true;
+
+    const invite = await this.prisma.invitedUsers.findFirst({
+      where: { inviteeEmail: { equals: email.trim(), mode: 'insensitive' } },
+    });
+    return invite !== null;
+  }
+
   async createUserViaMagicLink(email: string) {
+    if (!(await this.canSignUp(email)))
+      throw new UnauthorizedException(AUTH_USER_NOT_INVITED);
+
     const createdUser = await this.prisma.user.create({
       data: {
         email: email,
@@ -168,6 +191,9 @@ export class UserService {
     refreshTokenSSO: string,
     profile,
   ) {
+    if (!(await this.canSignUp(profile.emails?.[0]?.value)))
+      throw new UnauthorizedException(AUTH_USER_NOT_INVITED);
+
     const userDisplayName = !profile.displayName ? null : profile.displayName;
     const userPhotoURL = !profile.photos ? null : profile.photos[0].value;
 

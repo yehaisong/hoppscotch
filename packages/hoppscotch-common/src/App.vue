@@ -8,6 +8,7 @@
     </div>
     <ErrorPage v-if="errorInfo !== null" :error="errorInfo" />
     <RouterView v-else />
+    <AppSignInGate v-if="errorInfo === null" />
     <Toaster rich-colors />
   </div>
 </template>
@@ -15,6 +16,7 @@
 <script setup lang="ts">
 import { ref } from "vue"
 import ErrorPage, { ErrorPageData } from "~/pages/_.vue"
+import AppSignInGate from "~/components/app/SignInGate.vue"
 import { HOPP_MODULES } from "@modules/."
 import { isLoadingInitialRoute } from "@modules/router"
 import { useI18n } from "@composables/i18n"

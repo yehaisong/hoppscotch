@@ -6,9 +6,11 @@ import {
   Query,
   Request,
   Res,
+  UseFilters,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { NotInvitedRedirectFilter } from './not-invited.filter';
 import { AuthService } from './auth.service';
 import { SignInMagicDto } from './dto/signin-magic.dto';
 import { VerifyMagicDto } from './dto/verify-magic.dto';
@@ -19,14 +21,14 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { GqlUser } from 'src/decorators/gql-user.decorator';
 import { AuthUser } from 'src/types/AuthUser';
 import { RTCookie } from 'src/decorators/rt-cookie.decorator';
-import { AuthProvider, authCookieHandler, authProviderCheck } from './helper';
+import { authCookieHandler } from './helper';
 import { isValidLocalhostRedirectUri } from './redirect-uri.validator';
 import { GoogleSSOGuard } from './guards/google-sso.guard';
 import { GithubSSOGuard } from './guards/github-sso.guard';
 import { MicrosoftSSOGuard } from './guards/microsoft-sso.guard';
 import { ThrottlerBehindProxyGuard } from 'src/guards/throttler-behind-proxy.guard';
 import { SkipThrottle } from '@nestjs/throttler';
-import { AUTH_PROVIDER_NOT_SPECIFIED } from 'src/errors';
+import { AUTH_MAGIC_LINK_DISABLED } from 'src/errors';
 import { ConfigService } from '@nestjs/config';
 import { throwHTTPErr } from 'src/utils';
 import { UserLastLoginInterceptor } from 'src/interceptors/user-last-login.interceptor';
@@ -49,35 +51,17 @@ export class AuthController {
    ** Route to initiate magic-link auth for a users email
    */
   @Post('signin')
-  async signInMagicLink(
-    @Body() authData: SignInMagicDto,
-    @Query('origin') origin: string,
-  ) {
-    if (
-      !authProviderCheck(
-        AuthProvider.EMAIL,
-        this.configService.get('INFRA.VITE_ALLOWED_AUTH_PROVIDERS'),
-      )
-    ) {
-      throwHTTPErr({ message: AUTH_PROVIDER_NOT_SPECIFIED, statusCode: 404 });
-    }
-
-    const deviceIdToken = await this.authService.signInMagicLink(
-      authData.email,
-      origin,
-    );
-    if (E.isLeft(deviceIdToken)) throwHTTPErr(deviceIdToken.left);
-    return deviceIdToken.right;
+  async signInMagicLink(@Body() _authData: SignInMagicDto) {
+    // Magic-link sign-in is disabled on this server (sign in with Google).
+    throwHTTPErr({ message: AUTH_MAGIC_LINK_DISABLED, statusCode: 404 });
   }
 
   /**
-   ** Route to verify and sign in a valid user via magic-link
+   ** Route to verify and sign in a valid user via magic-link (disabled)
    */
   @Post('verify')
-  async verify(@Body() data: VerifyMagicDto, @Res() res: Response) {
-    const authTokens = await this.authService.verifyMagicLinkTokens(data);
-    if (E.isLeft(authTokens)) throwHTTPErr(authTokens.left);
-    authCookieHandler(res, authTokens.right, false, null, this.configService);
+  async verify(@Body() _data: VerifyMagicDto) {
+    throwHTTPErr({ message: AUTH_MAGIC_LINK_DISABLED, statusCode: 404 });
   }
 
   /**
@@ -111,6 +95,7 @@ export class AuthController {
    * @see https://auth0.com/docs/get-started/authentication-and-authorization-flow/authorization-code-flow#how-it-works
    */
   @Get('google/callback')
+  @UseFilters(NotInvitedRedirectFilter)
   @SkipThrottle()
   @UseGuards(GoogleSSOGuard)
   @UseInterceptors(UserLastLoginInterceptor)
@@ -138,6 +123,7 @@ export class AuthController {
    * @see https://auth0.com/docs/get-started/authentication-and-authorization-flow/authorization-code-flow#how-it-works
    */
   @Get('github/callback')
+  @UseFilters(NotInvitedRedirectFilter)
   @SkipThrottle()
   @UseGuards(GithubSSOGuard)
   @UseInterceptors(UserLastLoginInterceptor)
@@ -165,6 +151,7 @@ export class AuthController {
    * @see https://auth0.com/docs/get-started/authentication-and-authorization-flow/authorization-code-flow#how-it-works
    */
   @Get('microsoft/callback')
+  @UseFilters(NotInvitedRedirectFilter)
   @SkipThrottle()
   @UseGuards(MicrosoftSSOGuard)
   @UseInterceptors(UserLastLoginInterceptor)

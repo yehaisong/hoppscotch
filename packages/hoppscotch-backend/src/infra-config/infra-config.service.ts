@@ -504,7 +504,9 @@ export class InfraConfigService implements OnModuleInit, OnModuleDestroy {
     return (
       this.configService
         .get<string>('INFRA.VITE_ALLOWED_AUTH_PROVIDERS')
-        ?.split(',') ?? []
+        ?.split(',')
+        // Magic-link (email) sign-in is disabled on this server.
+        .filter((p) => p && p !== AuthProvider.EMAIL) ?? []
     );
   }
 

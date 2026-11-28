@@ -990,3 +990,15 @@ export const PUBLISHED_DOCS_FORBIDDEN_ENVIRONMENT_ACCESS =
  * (PublishedDocsService)
  */
 export const PUBLISHED_DOCS_NOT_FOUND = 'published_docs/not_found';
+
+/**
+ * Sign-up is invite-only and this email was not invited by an admin
+ * (UserService)
+ */
+export const AUTH_USER_NOT_INVITED = 'auth/user_not_invited';
+
+/**
+ * Magic-link (email) sign-in is disabled on this server
+ * (AuthController)
+ */
+export const AUTH_MAGIC_LINK_DISABLED = 'auth/magic_link_disabled';
